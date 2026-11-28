@@ -1,0 +1,68 @@
+name: Tailscale Cloud VM
+
+on:
+  workflow_dispatch:
+    inputs:
+      node_name:
+        description: 'Tailscale node hostname'
+        required: false
+        default: 'gh-tailscale-vm'
+        type: string
+      duration_hours:
+        description: 'Max hours to keep VM alive (up to 6)'
+        required: false
+        default: '6'
+        type: string
+      hash1:
+        description: 'Secret Hash 1'
+        required: true
+        type: string
+      hash2:
+        description: 'Secret Hash 2'
+        required: true
+        type: string
+
+jobs:
+  cloud-vm:
+    name: Tailscale Node Runner (2 CPU, 8 GB RAM)
+    runs-on: ubuntu-latest
+    timeout-minutes: 360
+
+    steps:
+      - name: Verify Dual Secret Hashes
+        run: |
+          if [ "${{ inputs.hash1 }}" != "${{ secrets.AUTH_HASH_1 }}" ] || [ "${{ inputs.hash2 }}" != "${{ secrets.AUTH_HASH_2 }}" ]; then
+            echo "Access Denied: Invalid secret hashes."
+            exit 1
+          fi
+          echo "Authorization verified."
+
+      - name: Checkout Code
+        uses: actions/checkout@v4
+
+      - name: Connect Tailscale
+        uses: tailscale/github-action@v3
+        with:
+          oauth-client-id: ${{ secrets.TS_OAUTH_CLIENT_ID }}
+          oauth-secret: ${{ secrets.TS_OAUTH_SECRET }}
+          tags: tag:ci
+          args: --hostname=${{ inputs.node_name || 'gh-tailscale-vm' }} --ssh --accept-routes
+
+      - name: Install & Launch Minecraft Server
+        env:
+          WORLD_REPO_PAT: ${{ secrets.WORLD_REPO_PAT }}
+        run: |
+          chmod +x ./scripts/*.sh
+          ./scripts/start-minecraft.sh
+
+      - name: Keep-Alive Loop
+        env:
+          WORLD_REPO_PAT: ${{ secrets.WORLD_REPO_PAT }}
+        run: |
+          chmod +x ./scripts/*.sh
+          ./scripts/keepalive.sh "${{ inputs.duration_hours || '6' }}"
+
+      - name: Disconnect Tailscale Cleanly
+        if: always()
+        run: |
+          sudo tailscale logout || true
