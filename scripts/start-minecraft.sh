@@ -6,14 +6,19 @@ MC_DIR="$HOME/minecraft-server"
 WORLD_REPO_DIR="$HOME/private-world-repo"
 mkdir -p "$MC_DIR"
 
-# Restore saved world from private repository if PAT is configured
+# Restore saved server & world from private repository if PAT is configured
 if [ -n "${WORLD_REPO_PAT:-}" ]; then
     rm -rf "$WORLD_REPO_DIR"
     git clone --depth=1 "https://x-access-token:${WORLD_REPO_PAT}@github.com/sid-gujar03/github-vm.git" "$WORLD_REPO_DIR"
-    if [ -f "$WORLD_REPO_DIR/world-backup/world-data.tar.gz" ]; then
-        echo "Restoring world from private backup repository..."
-        tar -xzf "$WORLD_REPO_DIR/world-backup/world-data.tar.gz" -C "$MC_DIR"
-        echo "World restored successfully."
+    shopt -s nullglob
+    ARCHIVES=("$WORLD_REPO_DIR"/world-backup/*.tar.gz)
+    if [ ${#ARCHIVES[@]} -gt 0 ]; then
+        echo "Restoring server & world archives from private backup repository..."
+        for archive in "${ARCHIVES[@]}"; do
+            echo "Extracting $(basename "$archive")..."
+            tar -xzf "$archive" -C "$MC_DIR"
+        done
+        echo "Server & world restored successfully."
     else
         echo "No previous world backup found. Generating fresh world..."
     fi
@@ -26,7 +31,11 @@ if ! command -v java >/dev/null 2>&1; then
     sudo apt-get update -y && sudo apt-get install -y openjdk-21-jre-headless
 fi
 
-if [ ! -f "paper.jar" ] || [ "$(stat -c%s paper.jar 2>/dev/null || echo 0)" -lt 10000000 ]; then
+SERVER_JAR="paper.jar"
+if [ -f "server.jar" ]; then
+    echo "Detected custom server.jar (Fabric 1.21.11). Using it instead of PaperMC."
+    SERVER_JAR="server.jar"
+elif [ ! -f "paper.jar" ] || [ "$(stat -c%s paper.jar 2>/dev/null || echo 0)" -lt 10000000 ]; then
     echo "Downloading PaperMC 1.21.11 server..."
     rm -f paper.jar
     DOWNLOAD_URL=$(curl -fsSL -H "User-Agent: github-vm/1.0" "https://fill.papermc.io/v3/projects/paper/versions/1.21.11/builds" \
@@ -54,8 +63,8 @@ difficulty=normal
 EOF
 fi
 
-echo "Starting Minecraft server..."
-tmux new-session -d -s minecraft 'java -Xms3G -Xmx6G -jar paper.jar nogui'
+echo "Starting Minecraft server ($SERVER_JAR)..."
+tmux new-session -d -s minecraft "java -Xms3G -Xmx6G -jar $SERVER_JAR nogui"
 
 echo "Waiting for Minecraft server to listen on port 25565..."
 for i in $(seq 1 60); do
