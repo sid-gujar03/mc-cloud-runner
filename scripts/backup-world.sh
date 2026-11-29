@@ -24,7 +24,7 @@ fi
 mkdir -p "$BACKUP_DIR"
 
 cd "$MC_DIR"
-tar -czf "$BACKUP_DIR/world-data.tar.gz" \
+tar -czf "/tmp/world-data.tar.gz" \
     world \
     world_nether \
     world_the_end \
@@ -35,11 +35,12 @@ tar -czf "$BACKUP_DIR/world-data.tar.gz" \
     banned-ips.json \
     server.properties 2>/dev/null || true
 
-if [ -f "$BACKUP_DIR/world-data.tar.gz" ]; then
+if [ -f "/tmp/world-data.tar.gz" ]; then
     cd "$WORLD_REPO_DIR"
     git config user.name "github-actions[bot]"
     git config user.email "github-actions[bot]@users.noreply.github.com"
-    git pull origin main --rebase || true
+    git fetch origin main && git reset --hard origin/main
+    mv -f "/tmp/world-data.tar.gz" "$BACKUP_DIR/world-data.tar.gz"
     git add world-backup/world-data.tar.gz
 
     if git diff --staged --quiet; then
