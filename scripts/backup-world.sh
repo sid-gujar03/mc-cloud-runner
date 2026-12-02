@@ -40,8 +40,13 @@ if [ -f "/tmp/world-data.tar.gz" ]; then
     git config user.name "github-actions[bot]"
     git config user.email "github-actions[bot]@users.noreply.github.com"
     git fetch origin main && git reset --hard origin/main
-    mv -f "/tmp/world-data.tar.gz" "$BACKUP_DIR/world-data.tar.gz"
-    git add world-backup/world-data.tar.gz
+
+    # Split into 45MB chunks so we NEVER hit GitHub's 100MB per-file limit
+    rm -f "$BACKUP_DIR"/world-data.tar.gz "$BACKUP_DIR"/world-data.tar.gz.part.*
+    split -b 45M "/tmp/world-data.tar.gz" "$BACKUP_DIR/world-data.tar.gz.part."
+    rm -f "/tmp/world-data.tar.gz"
+
+    git add -A world-backup/
 
     if git diff --staged --quiet; then
         echo "No changes to world data."

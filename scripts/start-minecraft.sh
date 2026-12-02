@@ -11,14 +11,21 @@ if [ -n "${WORLD_REPO_PAT:-}" ]; then
     rm -rf "$WORLD_REPO_DIR"
     git clone --depth=1 "https://x-access-token:${WORLD_REPO_PAT}@github.com/sid-gujar03/github-vm.git" "$WORLD_REPO_DIR"
     shopt -s nullglob
-    ARCHIVES=("$WORLD_REPO_DIR"/world-backup/*.tar.gz)
-    if [ ${#ARCHIVES[@]} -gt 0 ]; then
-        echo "Restoring server & world archives from private backup repository..."
-        for archive in "${ARCHIVES[@]}"; do
-            echo "Extracting $(basename "$archive")..."
-            tar -xzf "$archive" -C "$MC_DIR"
-        done
-        echo "Server & world restored successfully."
+    STATIC_ARCHIVES=("$WORLD_REPO_DIR"/world-backup/fabric-*.tar.gz)
+    for archive in "${STATIC_ARCHIVES[@]}"; do
+        echo "Extracting $(basename "$archive")..."
+        tar -xzf "$archive" -C "$MC_DIR"
+    done
+
+    PART_FILES=("$WORLD_REPO_DIR"/world-backup/world-data.tar.gz.part.*)
+    if [ ${#PART_FILES[@]} -gt 0 ]; then
+        echo "Restoring split world archive (${#PART_FILES[@]} parts)..."
+        cat "$WORLD_REPO_DIR"/world-backup/world-data.tar.gz.part.* | tar -xzf - -C "$MC_DIR"
+        echo "World restored successfully."
+    elif [ -f "$WORLD_REPO_DIR/world-backup/world-data.tar.gz" ]; then
+        echo "Restoring world-data.tar.gz..."
+        tar -xzf "$WORLD_REPO_DIR/world-backup/world-data.tar.gz" -C "$MC_DIR"
+        echo "World restored successfully."
     else
         echo "No previous world backup found. Generating fresh world..."
     fi
