@@ -51,8 +51,15 @@ if [ -f "/tmp/world-data.tar.gz" ]; then
     if git diff --staged --quiet; then
         echo "No changes to world data."
     else
-        git commit -m "chore(world): auto-save Minecraft world [skip ci]"
-        git push origin main || echo "Failed to push world save. Will retry next cycle."
+        # Save previous commit to backup-prev branch for 1-step rollback, then amend to prevent 5GB repo bloat
+        git push -f origin HEAD:refs/heads/backup-prev 2>/dev/null || true
+        if git log -1 --pretty=%s | grep -q "auto-save Minecraft world"; then
+            git commit --amend -m "chore(world): auto-save Minecraft world [skip ci]"
+            git push -f origin main || echo "Failed to push world save. Will retry next cycle."
+        else
+            git commit -m "chore(world): auto-save Minecraft world [skip ci]"
+            git push origin main || echo "Failed to push world save. Will retry next cycle."
+        fi
         echo "World saved and pushed to private repository."
     fi
 fi
